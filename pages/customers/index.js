@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import Head from 'next/head'
 import Layout from '../../components/Layout'
+import { findCustomerByPhone } from '../../lib/customers'
 import { supabase, fmt, fmtK, today } from '../../lib/supabase'
 
 export default function Customers() {
@@ -36,10 +37,21 @@ export default function Customers() {
     setLoading(false)
   }
 
+  const mergeDuplicates = async () => {
+    if (!confirm('Join customers that have the same phone number (any format, e.g. 0713 631 660 and 0713631660)?\n\nTheir sales, loans and contacts move to one customer, and the extra copies are removed. This cannot be undone.')) return
+    const { data, error } = await supabase.rpc('td_merge_duplicate_customers', { p_shop: shop.id })
+    if (error) { alert(/td_merge_duplicate_customers/.test(error.message) ? 'Run the customer phone merge SQL in Supabase first.' : error.message); return }
+    alert(data ? `Done: ${data} duplicate customer${data !== 1 ? 's' : ''} merged.` : 'No duplicate customers found.')
+    window.location.reload()
+  }
   const save = async () => {
     if (!form.name.trim()) { alert('Enter customer name'); return }
     setSaving(true)
     const payload = { shop_id: shop.id, name: form.name.trim(), phone: form.phone.trim() || null, email: form.email.trim() || null, address: form.address.trim() || null, notes: form.notes.trim() || null }
+    if (payload.phone) {
+      const same = await findCustomerByPhone(shop.id, payload.phone)
+      if (same && same.id !== editCust?.id) { alert(`This phone number already belongs to "${same.name}" (${same.phone}). Open that customer instead, or use "Merge duplicates".`); setSaving(false); return }
+    }
     if (editCust) {
       const { data, error } = await supabase.from('customers').update(payload).eq('id', editCust.id).select().single()
       if (error) { alert(error.message); setSaving(false); return }
@@ -119,6 +131,7 @@ export default function Customers() {
               <button key={s.k} onClick={() => setSortBy(s.k)} style={{ padding: '8px 12px', borderRadius: 8, border: '1px solid', borderColor: sortBy === s.k ? '#2D2F8F' : '#DCDFEC', background: sortBy === s.k ? 'rgba(45,47,143,0.15)' : 'transparent', color: sortBy === s.k ? '#2D2F8F' : '#5B607E', fontSize: 12, fontWeight: sortBy === s.k ? 700 : 400, cursor: 'pointer' }}>{s.l}</button>
             ))}
           </div>
+          {['shop_admin','super_admin'].includes(profile?.role) && <button onClick={mergeDuplicates} title="Join customers saved twice with the same phone number" style={{ padding: '9px 14px', borderRadius: 8, background: '#fff', color: '#2D2F8F', fontWeight: 700, fontSize: 13, border: '1px solid #2D2F8F55', cursor: 'pointer', whiteSpace: 'nowrap', marginRight: 8 }}>🔗 Merge duplicates</button>}
           <button onClick={() => { setEditCust(null); setForm({ name: '', phone: '', email: '', address: '', notes: '' }); setShowModal(true) }} style={{ padding: '9px 18px', borderRadius: 8, background: '#2D2F8F', color: '#FFFFFF', fontWeight: 700, fontSize: 13, border: 'none', cursor: 'pointer', whiteSpace: 'nowrap' }}>+ Add Customer</button>
         </div>
 

@@ -2,6 +2,7 @@ import { useEffect, useState, useRef } from 'react'
 import { useRouter } from 'next/router'
 import Head from 'next/head'
 import Layout from '../../components/Layout'
+import { findOrCreateCustomer } from '../../lib/customers'
 import { supabase, fmt, fmtK, today } from '../../lib/supabase'
 import { loadModules, storeSell, storeReleaseForSale } from '../../lib/store'
 import ReleaseSlipModal from '../../components/store/ReleaseSlipModal'
@@ -268,8 +269,8 @@ export default function Sales() {
     const shopId = shop.id
     let custId = selCust?.id || null
     if (!custId && (custName.trim() || custPhone.trim())) {
-      const { data: nc } = await supabase.from('customers').insert({ shop_id: shopId, name: custName.trim() || 'Customer', phone: custPhone.trim() || null, total_spent: 0, visit_count: 0 }).select().single()
-      if (nc) { custId = nc.id; setCustomers(p => [nc, ...p]) }
+      const nc = await findOrCreateCustomer(shopId, custName.trim(), custPhone.trim())
+      if (nc) { custId = nc.id; setCustomers(p => p.some(x => x.id === nc.id) ? p : [nc, ...p]) }
     }
     const grossProfit = cart.reduce((a, c) => {
       const costPerUnit = c.sale_type === 'wholesale' ? c.buy_price : (c.buy_price / (c.box_qty || 1))
