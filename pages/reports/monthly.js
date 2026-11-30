@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import Head from 'next/head'
 import Layout from '../../components/Layout'
 import { supabase, fmt, fmtK } from '../../lib/supabase'
+import MonthInsights from '../../components/MonthInsights'
 
 export default function MonthlyReport() {
   const [profile, setProfile] = useState(null)
@@ -45,7 +46,7 @@ export default function MonthlyReport() {
         total: daySales.reduce((a,s) => a+(Number(s.total)||0), 0),
         profit: daySales.reduce((a,s) => a+(Number(s.total_profit)||0), 0),
         cash: daySales.filter(s => s.payment_method==='cash'||s.payment_method==='split').reduce((a,s) => a+(s.payment_method==='split'?(Number(s.cash_paid)||0):(Number(s.total)||0)), 0),
-        mpesa: daySales.filter(s => ['mpesa','tigo','airtel'].includes(s.payment_method)).reduce((a,s) => a+(Number(s.total)||0), 0),
+        mpesa: daySales.filter(s => ['mpesa','tigo','airtel','mobile','halopesa','mixx'].includes(s.payment_method)).reduce((a,s) => a+(Number(s.total)||0), 0),
         loan: daySales.filter(s => s.payment_method==='loan').reduce((a,s) => a+(Number(s.total)||0), 0) + daySales.filter(s => s.payment_method==='split').reduce((a,s) => a+(Number(s.loan_balance)||0), 0),
         hasSales: daySales.length > 0,
       })
@@ -142,6 +143,8 @@ export default function MonthlyReport() {
                 ))}
               </div>
             </div>
+
+            <MonthInsights shopId={shop?.id} year={year} month={month} monthName={MONTH_NAMES[month]} />
 
             {/* Daily table */}
             <div style={{ background:'#FFFFFF', border:'1px solid #DCDFEC', borderRadius:12, overflow:'hidden' }}>
