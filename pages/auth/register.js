@@ -57,7 +57,7 @@ export default function Register() {
             <form onSubmit={register} style={{background:'#FFFFFF',border:'1px solid #DCDFEC',borderRadius:12,padding:24}}>
               {[
                 {k:'shopName',l:'Shop Name *',ph:'e.g. G2K Auto Parts',type:'text'},
-                {k:'fullName',l:'Your Full Name *',ph:'e.g. Anthony Nyagilo',type:'text'},
+                {k:'fullName',l:'Your Full Name *',ph:'e.g. Juma Hassan',type:'text'},
                 {k:'phone',l:'Phone Number *',ph:'e.g. 0741300354',type:'tel'},
                 {k:'location',l:'Shop Location *',ph:'e.g. Kariakoo, Dar es Salaam',type:'text'},
                 {k:'email',l:'Email Address *',ph:'e.g. you@gmail.com',type:'email'},
