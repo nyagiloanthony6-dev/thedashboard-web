@@ -1,4 +1,5 @@
 import { useEffect, useState, useMemo, useRef } from 'react'
+import { printNode } from '../../lib/printNode'
 import { useRouter } from 'next/router'
 import Head from 'next/head'
 import { supabase, fmt, fmtK, today } from '../../lib/supabase'
@@ -309,7 +310,7 @@ export default function CashierPOS() {
               )}
             </div>
             <div style={{ display:'flex', gap:8, marginTop:20 }}>
-              <button onClick={() => window.print()} style={{ flex:1, padding:'11px', borderRadius:10, border:'1.5px solid #e5e7eb', background:'#f9fafb', color:'#5B607E', fontWeight:600, fontSize:13, cursor:'pointer' }}>🖨️ Print</button>
+              <button onClick={() => printNode('#print-receipt')} style={{ flex:1, padding:'11px', borderRadius:10, border:'1.5px solid #e5e7eb', background:'#f9fafb', color:'#5B607E', fontWeight:600, fontSize:13, cursor:'pointer' }}>🖨️ Print</button>
               <button onClick={() => setReceipt(null)} style={{ flex:2, padding:'11px', borderRadius:10, border:'none', background:'#2D2F8F', color:'#fff', fontWeight:700, fontSize:13, cursor:'pointer' }}>Done ✓</button>
             </div>
           </div>

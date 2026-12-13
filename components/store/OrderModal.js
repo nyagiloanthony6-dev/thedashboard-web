@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { printNode } from '../../lib/printNode'
 import { supabase } from '../../lib/supabase'
 import { rpc, STATUS, fmtTime, ui, KIND, shopMode, usePartNumbers, priceOf, tzs } from '../../lib/store'
 import Receipt from './Receipt'
@@ -32,7 +33,7 @@ export default function OrderModal({ k, orderId, onClose, onChanged, autoPrint }
   }
   useEffect(() => { load() }, [orderId])
   useEffect(() => {
-    if (autoPrint && d?.order) { const t = setTimeout(() => { try { window.print() } catch (e) {} }, 700); return () => clearTimeout(t) }
+    if (autoPrint && d?.order) { const t = setTimeout(() => { try { printNode('.kb-print') } catch (e) {} }, 700); return () => clearTimeout(t) }
   }, [autoPrint, !!d?.order])
 
   const act = async (fn) => {
@@ -59,7 +60,7 @@ export default function OrderModal({ k, orderId, onClose, onChanged, autoPrint }
               {d.code ? <Receipt order={o} items={d.items} code={d.code} shopName={k.shop?.name} shopId={k.shop?.id} /> : null}
               <div style={{ flex: 1, minWidth: 240, display: 'grid', gap: 12 }}>
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                  {d.code && <button onClick={() => window.print()} style={ui.primary}>🖨 Chapisha</button>}
+                  {d.code && <button onClick={() => printNode('.kb-print')} style={ui.primary}>🖨 Chapisha</button>}
                   {k.can('order.cancel') && o.status === 'PENDING' && !askCancel && <button onClick={() => setAskCancel(true)} style={ui.danger}>Sitisha oda</button>}
                   {k.can('kibali.audit') && o.flagged && <button disabled={busy} onClick={() => act(() => rpc('kibali_clear_flag', { p_order_id: o.id }))} style={ui.btn}>Ondoa flag (nimethibitisha na duka)</button>}
                 </div>

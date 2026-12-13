@@ -1,4 +1,5 @@
 import Receipt from './Receipt'
+import { printNode } from '../../lib/printNode'
 
 // Shown after a POS sale marked "Chukua store": the release slip the customer
 // takes to the store (order number, QR, release code).
@@ -13,7 +14,7 @@ export default function ReleaseSlipModal({ slip, shopName, shopId, onClose }) {
         </div>
         <Receipt order={slip.order} items={slip.items} code={slip.code} shopName={shopName} shopId={shopId} />
         <div style={{ display: 'flex', gap: 10, width: '100%' }}>
-          <button onClick={() => window.print()} style={{ flex: 1, padding: 12, borderRadius: 999, border: 'none', background: '#2D2F8F', color: '#FFFFFF', fontWeight: 600, fontSize: 15 }}>Chapisha kibali</button>
+          <button onClick={() => printNode('.kb-print')} style={{ flex: 1, padding: 12, borderRadius: 999, border: 'none', background: '#2D2F8F', color: '#FFFFFF', fontWeight: 600, fontSize: 15 }}>Chapisha kibali</button>
           <button onClick={onClose} style={{ flex: 1, padding: 12, borderRadius: 999, border: '1.5px solid #15183A', background: '#FFFFFF', color: '#15183A', fontWeight: 600, fontSize: 15 }}>Endelea</button>
         </div>
       </div>
