@@ -47,7 +47,7 @@ export default function Receipt({ order, items, code, shopName, shopId }) {
       {shopInfo?.tagline && <div style={{ textAlign: 'center', fontSize: 11, fontWeight: 600 }}>{shopInfo.tagline}</div>}
       {(shopInfo?.address || shopInfo?.location) && <div style={{ textAlign: 'center', fontSize: 11 }}>{shopInfo.address || shopInfo.location}</div>}
       {(shopInfo?.phone || shopInfo?.email) && <div style={{ textAlign: 'center', fontSize: 11 }}>{[shopInfo.phone && 'Simu: ' + shopInfo.phone, shopInfo.email].filter(Boolean).join('  |  ')}</div>}
-      <div style={S.title}>KIBALI CHA KUTOA STORE</div>
+      <div style={S.title}>KIBALI CHA KUTOA MZIGO STORE</div>
       {cancelled && <div style={S.void}>IMESITISHWA — USITOE</div>}
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
         <div style={{ flex: 1 }}>
