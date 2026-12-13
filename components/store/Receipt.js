@@ -39,7 +39,8 @@ export default function Receipt({ order, items, code, shopName, shopId }) {
           @page { size: 80mm auto; margin: 0 }
           body * { visibility: hidden !important }
           .kb-print, .kb-print * { visibility: visible !important }
-          .kb-print { position: absolute !important; left: 0; top: 0; width: 76mm !important; border: none !important; box-shadow: none !important; }
+          .kb-print { position: absolute !important; left: 0; top: 0; width: 72mm !important; padding: 2mm 1.5mm !important; box-sizing: border-box !important; border: none !important; box-shadow: none !important; }
+          .kb-print, .kb-print * { color: #000 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
         }
       `}</style>
       <div style={{ textAlign: 'center', fontWeight: 800, fontSize: 15, fontFamily: 'system-ui, sans-serif' }}>{(shopName || 'SHOP').toUpperCase()}</div>
@@ -51,10 +52,10 @@ export default function Receipt({ order, items, code, shopName, shopId }) {
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
         <div style={{ flex: 1 }}>
           <div style={{ fontSize: 10 }}>NAMBA YA ODA</div>
-          <div style={{ fontSize: 21, fontWeight: 700, letterSpacing: 1 }}>{order.order_no}</div>
+          <div style={{ fontSize: 21, fontWeight: 800, letterSpacing: 0.5 }}>{order.order_no}</div>
           {code && <div style={{ fontSize: 11, marginTop: 4 }}>Namba ya siri: <span style={S.code}>{code}</span></div>}
         </div>
-        {qr && <img src={qr} alt={'QR ' + order.order_no} style={{ width: 76, height: 76 }} />}
+        {qr && <img src={qr} alt={'QR ' + order.order_no} style={{ width: 76, height: 76, flex: 'none' }} />}
       </div>
       <div style={S.dash} />
       <div>{t.toLocaleDateString('en-GB')} {t.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })} · {order.created_by_name}</div>
@@ -74,7 +75,7 @@ export default function Receipt({ order, items, code, shopName, shopId }) {
       <div style={{ borderTop: '2px solid #000', margin: '8px 0 6px' }} />
       <div>Aina za bidhaa: {items.length}</div>
       {oneUnit && <div style={{ fontWeight: 700 }}>Idadi yote: {total} {String(items[0].unit).toUpperCase()} ({swWords(total)})</div>}
-      <div style={{ textAlign: 'center', fontSize: 10, lineHeight: '14px', marginTop: 8 }}>
+      <div style={{ textAlign: 'center', fontSize: 11, lineHeight: '15px', marginTop: 8 }}>
         STORE: TOA KILE TU KINACHOONEKANA KWENYE MFUMO. MABADILIKO YOYOTE KWENYE KARATASI HII HAYAKUBALIKI.
       </div>
     </div>
@@ -82,11 +83,12 @@ export default function Receipt({ order, items, code, shopName, shopId }) {
 }
 
 const S = {
-  paper: { width: 300, background: '#fff', color: '#000', padding: '14px 12px', fontFamily: 'ui-monospace, Menlo, "Courier New", monospace', fontSize: 12, lineHeight: '17px', border: '1px solid #d0d7de' },
+  // Thermal printers print thin fonts very faintly: use a heavy sans-serif, semi-bold by default
+  paper: { width: 300, boxSizing: 'border-box', background: '#fff', color: '#000', padding: '14px 12px', fontFamily: 'Arial, Helvetica, "Segoe UI", Roboto, sans-serif', fontWeight: 600, fontSize: 13, lineHeight: '18px', border: '1px solid #d0d7de', overflowWrap: 'anywhere' },
   title: { textAlign: 'center', fontWeight: 700, margin: '8px 0', padding: 3 },
   void: { textAlign: 'center', fontWeight: 800, fontSize: 14, border: '2px solid #000', margin: '0 0 8px', padding: 2 },
-  code: { fontSize: 15, letterSpacing: 3, border: '1.5px dashed #000', padding: '0 5px', fontWeight: 700 },
-  dash: { borderTop: '1px dashed #000', margin: '8px 0' },
+  code: { fontSize: 16, letterSpacing: 3, fontWeight: 800, border: '1.5px dashed #000', padding: '0 5px', fontWeight: 700 },
+  dash: { borderTop: '1.5px dashed #000', margin: '8px 0' },
   line: { display: 'grid', gridTemplateColumns: '16px 1fr auto', gap: 4, alignItems: 'start', margin: '6px 0' },
-  qty: { border: '1.5px solid #000', padding: '0 5px', fontWeight: 700, fontSize: 14, whiteSpace: 'nowrap' },
+  qty: { border: '2px solid #000', padding: '0 5px', fontWeight: 800, fontSize: 14, whiteSpace: 'nowrap' },
 }

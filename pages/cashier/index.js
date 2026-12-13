@@ -321,7 +321,7 @@ export default function CashierPOS() {
         @media print {
           body * { visibility: hidden !important; }
           #print-receipt, #print-receipt * { visibility: visible !important; }
-          #print-receipt { position: fixed; left: 0; top: 0; width: 80mm; }
+          #print-receipt { position: fixed; left: 0; top: 0; width: 72mm; }
           @page { size: 80mm auto; margin: 0; }
         }
       `}</style>
@@ -330,17 +330,19 @@ export default function CashierPOS() {
       {receipt && (
         <div id="print-receipt" style={{ display:'none' }}>
           <style>{`
-            #print-receipt { font-family: 'Courier New', monospace; font-size: 11px; color: #000; padding: 8px 10px; width: 80mm; }
+            #print-receipt { font-family: Arial, Helvetica, 'Segoe UI', Roboto, sans-serif; font-weight: 600; font-size: 12.5px; line-height: 1.35; color: #000; padding: 2mm 1.5mm; width: 72mm; box-sizing: border-box; overflow-wrap: anywhere; }
+            #print-receipt, #print-receipt * { color: #000 !important; }
+            #print-receipt .bold { font-weight: 800; }
             #print-receipt .center { text-align: center; }
             #print-receipt .bold { font-weight: bold; }
             #print-receipt .large { font-size: 15px; }
             #print-receipt .xlarge { font-size: 18px; }
-            #print-receipt .sep { border: none; border-top: 1px dashed #000; margin: 6px 0; }
+            #print-receipt .sep { border: none; border-top: 1.5px dashed #000; margin: 6px 0; }
             #print-receipt .sep-solid { border: none; border-top: 1px solid #000; margin: 6px 0; }
             #print-receipt .row { display: flex; justify-content: space-between; margin: 3px 0; }
-            #print-receipt .muted { color: #555; }
+            #print-receipt .muted { color: #000; }
             #print-receipt .total-row { display: flex; justify-content: space-between; font-size: 15px; font-weight: bold; margin: 4px 0; }
-            #print-receipt .footer { text-align: center; margin-top: 10px; font-size: 10px; color: #555; }
+            #print-receipt .footer { text-align: center; margin-top: 10px; font-size: 11px; color: #000; }
             @media print {
               #print-receipt { display: block !important; }
             }
@@ -348,8 +350,8 @@ export default function CashierPOS() {
 
           {/* Shop header */}
           <div className="center bold large">{shop?.name}</div>
-          {shop?.address && <div className="center muted" style={{ fontSize:10, marginTop:2 }}>{shop.address}</div>}
-          <div className="center" style={{ fontSize:10, marginTop:2 }}>
+          {shop?.address && <div className="center muted" style={{ fontSize:11, marginTop:2 }}>{shop.address}</div>}
+          <div className="center" style={{ fontSize:11, marginTop:2 }}>
             {[shop?.phone, shop?.email].filter(Boolean).join('  |  ')}
           </div>
 
@@ -357,18 +359,18 @@ export default function CashierPOS() {
 
           {/* Receipt meta */}
           <div className="center bold">RECEIPT</div>
-          <div className="row muted" style={{ fontSize:10, marginTop:4 }}>
+          <div className="row muted" style={{ fontSize:11, marginTop:4 }}>
             <span>#{receipt.id}</span>
             <span>{receipt.date.toLocaleDateString('en-GB')} {receipt.date.toLocaleTimeString('en-GB', { hour:'2-digit', minute:'2-digit' })}</span>
           </div>
           {receipt.customer !== 'Walk-in' && (
-            <div className="row" style={{ fontSize:10, marginTop:2 }}>
+            <div className="row" style={{ fontSize:11, marginTop:2 }}>
               <span className="muted">Customer:</span>
               <span className="bold">{receipt.customer}</span>
             </div>
           )}
           {receipt.payMeth && (
-            <div className="row" style={{ fontSize:10 }}>
+            <div className="row" style={{ fontSize:11 }}>
               <span className="muted">Payment:</span>
               <span className="bold">{(receipt.isSplit ? 'SPLIT' : receipt.payMeth).toUpperCase()}</span>
             </div>
@@ -377,11 +379,11 @@ export default function CashierPOS() {
           <hr className="sep" />
 
           {/* Items */}
-          <div className="bold" style={{ fontSize:10, marginBottom:4 }}>ITEMS</div>
+          <div className="bold" style={{ fontSize:11, marginBottom:4 }}>ITEMS</div>
           {receipt.items.map((it, i) => (
             <div key={i} style={{ marginBottom:4 }}>
               <div style={{ fontWeight:'bold', fontSize:11 }}>{it.name}</div>
-              {it.pn && <div className="muted" style={{ fontSize:9 }}>Part#: {it.pn}</div>}
+              {it.pn && <div className="muted" style={{ fontSize:11 }}>Part#: {it.pn}</div>}
               <div className="row" style={{ fontSize:11 }}>
                 <span className="muted">{it.qty} × {it.price?.toLocaleString()}</span>
                 <span className="bold">{it.total?.toLocaleString()}</span>
@@ -429,8 +431,8 @@ export default function CashierPOS() {
             <div>Thank you for your business!</div>
             <div style={{ marginTop:4 }}>Visit us again soon.</div>
             {shop?.phone && <div style={{ marginTop:4 }}>{shop.phone}</div>}
-            <div style={{ marginTop:8, fontSize:9, letterSpacing:0.5 }}>— Powered by TheDashboard —</div>
-            <div style={{ fontSize:9, color:'#888' }}>thedashboard.co.tz</div>
+            <div style={{ marginTop:8, fontSize:11, letterSpacing:0.5 }}>— Powered by TheDashboard —</div>
+            <div style={{ fontSize:11, color:'#000' }}>thedashboard.co.tz</div>
           </div>
         </div>
       )}
