@@ -19,7 +19,10 @@ const SEGMENTS = [
   { key:'repeated', label:'Loyal Customers', emoji:'🟡', color:'#9A5B00', desc:'3 or more purchases' },
 ]
 
-export default function WhatsApp() {
+// embedded: shown inside another screen (the cashier screen) without the admin menu
+const EmbedFrame = ({ children }) => <div style={{ padding:'20px 24px', maxWidth:1100, margin:'0 auto' }}>{children}</div>
+
+export default function WhatsApp({ embedded = false }) {
   const [profile, setProfile] = useState(null)
   const [shop, setShop] = useState(null)
   const [customers, setCustomers] = useState([])
@@ -132,10 +135,11 @@ export default function WhatsApp() {
 
   if (loading) return <div style={{ display:'flex', alignItems:'center', justifyContent:'center', height:'100vh', background:'#F6F7FB' }}><div style={{ width:36, height:36, border:'3px solid #DCDFEC', borderTopColor:'#0B7A6C', borderRadius:'50%', animation:'spin 0.8s linear infinite' }}/><style>{`@keyframes spin{to{transform:rotate(360deg)}}`}</style></div>
 
+  const Frame = embedded ? EmbedFrame : Layout
   return (
     <>
-      <Head><title>WhatsApp Campaigns — TheDashboard</title></Head>
-      <Layout title="WhatsApp Campaigns" shop={shop} profile={profile}>
+      {!embedded && <Head><title>WhatsApp Campaigns — TheDashboard</title></Head>}
+      <Frame title="WhatsApp Campaigns" shop={shop} profile={profile}>
         <style>{`@keyframes spin{to{transform:rotate(360deg)}} textarea{background:#F6F7FB;border:1.5px solid #DCDFEC;border-radius:8px;color:#15183A;padding:9px 12px;font-size:13px;width:100%;outline:none;font-family:inherit;resize:vertical} input::placeholder,textarea::placeholder{color:#8A8FAE}`}</style>
 
         {/* SENDING VIEW */}
@@ -289,7 +293,7 @@ export default function WhatsApp() {
             </div>
           </div>
         )}
-      </Layout>
+      </Frame>
     </>
   )
 }

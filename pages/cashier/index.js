@@ -1,9 +1,11 @@
 import { useEffect, useState, useMemo, useRef } from 'react'
 import { printNode } from '../../lib/printNode'
+import Loans from '../loans'
+import WhatsApp from '../whatsapp'
 import { useRouter } from 'next/router'
 import Head from 'next/head'
 import { supabase, fmt, fmtK, today } from '../../lib/supabase'
-import { loadModules, storeSell, storeReleaseForSale } from '../../lib/store'
+import { loadModules, storeSell, storeReleaseForSale, loadFeatures, featureOn } from '../../lib/store'
 import ReleaseSlipModal from '../../components/store/ReleaseSlipModal'
 import GuarantorPicker, { useGuarantors } from '../../components/GuarantorPicker'
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts'
@@ -32,6 +34,10 @@ export default function CashierPOS() {
   const [saving, setSaving] = useState(false)
   const [toast, setToast] = useState('')
   const [tab, setTab] = useState('pos')
+  const [features, setFeatures] = useState(null)   // tabs the platform admin turned off for this shop (Vipengele)
+  const TAB_FEATURE = { sales: 'sales', loans: 'loans', expenses: 'expenses', market: 'whatsapp' }
+  const [salesPeriod, setSalesPeriod] = useState('today')
+  const [salesQ, setSalesQ] = useState('')
   // Cashier's own expenses (same as the app's MY EXPENSES)
   const [myExps, setMyExps] = useState([])
   const [expForm, setExpForm] = useState({ category: 'Transport', description: '', amount: '', expense_date: today() })
@@ -101,7 +107,7 @@ export default function CashierPOS() {
     const [pr, cf, sr] = await Promise.all([
       supabase.from('products').select('*,product_field_values(field_id,value)').eq('shop_id', shopId).eq('is_active', true).order('name'),
       supabase.from('product_custom_fields').select('*').eq('shop_id', shopId),
-      supabase.from('sales').select('*,sale_items(*)').eq('shop_id', shopId).eq('cashier_id', user.id).order('created_at', { ascending: false }).limit(200),
+      supabase.from('sales').select('*,customers(name,phone),sale_items(*)').eq('shop_id', shopId).eq('cashier_id', user.id).order('created_at', { ascending: false }).limit(200),
     ])
     const prodList = pr.data || []
     prodList.forEach(p => {
@@ -112,6 +118,7 @@ export default function CashierPOS() {
     setProducts(prodList)
     setCustomFields(cf.data || [])
     setSales(sr.data || [])
+    loadFeatures(shopId).then(setFeatures).catch(() => {})
     supabase.from('expenses').select('*').eq('shop_id', shopId).eq('added_by', user.id).order('created_at', { ascending: false }).limit(200)
       .then(({ data }) => setMyExps(data || []))
     const { data: sfData } = await supabase.from('app_users').select('id,full_name').eq('shop_id', shopId).order('full_name')
@@ -472,7 +479,7 @@ export default function CashierPOS() {
           </div>
         </div>
         <div style={{ display:'flex', gap:4 }}>
-          {[['pos','🛒','POS'], ['summary','📊','Summary'], ['history','📋','History'], ['expenses','💸','Expenses']].map(([k, ic, l]) => (
+          {[['pos','🛒','POS'], ['sales','🧾','Sales'], ['summary','📊','Summary'], ['loans','🤝','Loan'], ['expenses','💸','Expenses'], ['market','📣','Market']].filter(([k]) => featureOn(features, TAB_FEATURE[k])).map(([k, ic, l]) => (
             <button key={k} onClick={() => setTab(k)} className="nav-btn" style={{ padding:'7px 14px', borderRadius:8, border:'none', background: tab===k ? 'rgba(45,47,143,0.2)' : 'transparent', color: tab===k ? '#2D2F8F' : '#5B607E', fontWeight: tab===k ? 700 : 400, fontSize:12, cursor:'pointer', display:'flex', alignItems:'center', gap:5, borderBottom: tab===k ? '2px solid #2D2F8F' : '2px solid transparent' }}>{ic} {l}</button>
           ))}
           <div style={{ width:1, background:'#ECEEF7', margin:'8px 6px' }} />
@@ -843,39 +850,66 @@ export default function CashierPOS() {
         )
       })()}
 
-      {/* ── HISTORY TAB ── */}
-      {tab === 'history' && (
-        <div style={{ padding:'24px', maxWidth:960, margin:'0 auto' }}>
-          <p style={{ fontSize:12, fontWeight:700, color:'#5B607E', marginBottom:16, letterSpacing:1 }}>RECENT SALES</p>
-          <div style={{ background:'#FFFFFF', border:'1px solid #ECEEF7', borderRadius:18, overflow:'hidden' }}>
-            <table style={{ width:'100%', borderCollapse:'collapse' }}>
-              <thead>
-                <tr style={{ borderBottom:'1px solid #ECEEF7', background:'rgba(45,47,143,0.06)' }}>
-                  {['Date','Customer','Items','Payment','Total'].map(h => (
-                    <th key={h} style={{ padding:'13px 16px', textAlign:'left', fontSize:10, color:'#8A8FAE', fontWeight:700, letterSpacing:1 }}>{h.toUpperCase()}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {sales.slice(0,50).map((s,i) => (
-                  <tr key={s.id} style={{ borderBottom: i<49?'1px solid #FFFFFF':'none' }}
-                    onMouseEnter={e=>e.currentTarget.style.background='rgba(45,47,143,0.05)'}
-                    onMouseLeave={e=>e.currentTarget.style.background='transparent'}>
-                    <td style={{ padding:'12px 16px', fontSize:12, color:'#8A8FAE' }}>{s.sale_date||s.created_at?.split('T')[0]}</td>
-                    <td style={{ padding:'12px 16px', fontSize:13, fontWeight:600 }}>{s.customers?.name||'Walk-in'}</td>
-                    <td style={{ padding:'12px 16px', fontSize:12, color:'#8A8FAE' }}>{(s.sale_items||[]).length} items</td>
-                    <td style={{ padding:'12px 16px' }}>
-                      <span style={{ background:'rgba(45,47,143,0.15)', color:'#2D2F8F', borderRadius:5, padding:'2px 8px', fontSize:10, fontWeight:700 }}>{s.payment_method?.toUpperCase()}</span>
-                    </td>
-                    <td style={{ padding:'12px 16px', fontSize:14, fontWeight:800, color:'#0B7A6C' }}>{fmt(s.total)}</td>
+      {/* ── SALES TAB (this cashier's sales) ── */}
+      {tab === 'sales' && (() => {
+        const t = today(), m = t.slice(0, 7), wk = new Date(Date.now() - 6 * 86400000).toISOString().slice(0, 10)
+        const dOf = x => x.sale_date || x.created_at?.slice(0, 10) || ''
+        const q = salesQ.trim().toLowerCase()
+        const list = sales.filter(x => {
+          const d = dOf(x)
+          if (salesPeriod === 'today' && d !== t) return false
+          if (salesPeriod === 'week' && d < wk) return false
+          if (salesPeriod === 'month' && !d.startsWith(m)) return false
+          if (!q) return true
+          return (x.customers?.name || '').toLowerCase().includes(q) || (x.customers?.phone || '').replace(/\D/g, '').includes(q.replace(/\D/g, '') || '~') ||
+            (x.sale_items || []).some(i => (i.product_name || '').toLowerCase().includes(q))
+        })
+        const tot = list.reduce((a, x) => a + Number(x.total || 0), 0)
+        const payC = { cash:'#0B7A6C', mpesa:'#0F7375', tigo:'#2D2F8F', airtel:'#B93A16', bank:'#5B607E', loan:'#9A5B00', split:'#9A5B00' }
+        return (
+          <div style={{ padding:'24px', maxWidth:960, margin:'0 auto' }}>
+            <div style={{ display:'flex', flexWrap:'wrap', gap:10, alignItems:'center', marginBottom:14 }}>
+              {[['today','Today'],['week','7 days'],['month','This month'],['all','All']].map(([k, l]) => (
+                <button key={k} onClick={() => setSalesPeriod(k)} style={{ padding:'8px 14px', borderRadius:20, fontSize:12, fontWeight:700, cursor:'pointer', border:'1px solid ' + (salesPeriod === k ? '#2D2F8F' : '#DCDFEC'), background: salesPeriod === k ? '#2D2F8F' : '#fff', color: salesPeriod === k ? '#fff' : '#5B607E' }}>{l}</button>
+              ))}
+              <input value={salesQ} onChange={e => setSalesQ(e.target.value)} placeholder="Search customer, phone or product" style={{ flex:1, minWidth:200, padding:'9px 12px', borderRadius:10, border:'1px solid #DCDFEC', fontSize:13 }} />
+            </div>
+            <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:12, marginBottom:14 }}>
+              <div style={{ background:'rgba(45,47,143,0.07)', borderTop:'3px solid #2D2F8F', borderRadius:14, padding:'14px 16px' }}><p style={{ fontSize:12, color:'#2D2F8F', fontWeight:700 }}>Sales</p><p style={{ fontSize:22, fontWeight:900, color:'#15183A' }}>{list.length}</p></div>
+              <div style={{ background:'rgba(11,122,108,0.07)', borderTop:'3px solid #0B7A6C', borderRadius:14, padding:'14px 16px' }}><p style={{ fontSize:12, color:'#0B7A6C', fontWeight:700 }}>Total</p><p style={{ fontSize:22, fontWeight:900, color:'#15183A' }}>{fmt(tot)}</p></div>
+            </div>
+            <div style={{ background:'#FFFFFF', border:'1px solid #ECEEF7', borderRadius:18, overflow:'hidden' }}>
+              <table style={{ width:'100%', borderCollapse:'collapse' }}>
+                <thead>
+                  <tr style={{ borderBottom:'1px solid #ECEEF7', background:'rgba(45,47,143,0.06)' }}>
+                    {['Date','Customer','Items','Payment','Total'].map(h => (
+                      <th key={h} style={{ padding:'13px 16px', textAlign:'left', fontSize:10, color:'#8A8FAE', fontWeight:700, letterSpacing:1 }}>{h.toUpperCase()}</th>
+                    ))}
                   </tr>
-                ))}
-                {!sales.length && <tr><td colSpan={5} style={{ padding:'50px', textAlign:'center', color:'#5B607E' }}>No sales yet</td></tr>}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {list.slice(0, 100).map(x => (
+                    <tr key={x.id} style={{ borderTop:'1px solid #F0F1F7' }}>
+                      <td style={{ padding:'12px 16px', fontSize:12, color:'#8A8FAE', whiteSpace:'nowrap' }}>{dOf(x)} {x.created_at ? new Date(x.created_at).toLocaleTimeString([], { hour:'2-digit', minute:'2-digit' }) : ''}</td>
+                      <td style={{ padding:'12px 16px', fontSize:13, fontWeight:600, color:'#15183A' }}>{x.customers?.name || 'Walk-in'}{x.customers?.phone && <span style={{ display:'block', fontSize:11, color:'#8A8FAE', fontWeight:400 }}>{x.customers.phone}</span>}</td>
+                      <td style={{ padding:'12px 16px', fontSize:12, color:'#5B607E' }}>{(x.sale_items || []).map(i => `${i.qty}× ${i.product_name || ''}`).join(', ').slice(0, 80) || '—'}</td>
+                      <td style={{ padding:'12px 16px' }}><span style={{ background:(payC[x.payment_method] || '#5B607E') + '1A', color:payC[x.payment_method] || '#5B607E', borderRadius:5, padding:'2px 8px', fontSize:10, fontWeight:700 }}>{(x.payment_method || '').toUpperCase()}</span></td>
+                      <td style={{ padding:'12px 16px', fontSize:14, fontWeight:800, color:'#0B7A6C', whiteSpace:'nowrap' }}>{fmt(x.total)}</td>
+                    </tr>
+                  ))}
+                  {!list.length && <tr><td colSpan={5} style={{ padding:'50px', textAlign:'center', color:'#8A8FAE' }}>No sales {salesPeriod === 'today' ? 'today' : 'in this period'}</td></tr>}
+                </tbody>
+              </table>
+            </div>
           </div>
-        </div>
-      )}
+        )
+      })()}
+
+      {/* ── LOAN TAB (same as the Loans page, without the admin menu) ── */}
+      {tab === 'loans' && <Loans embedded />}
+
+      {/* ── MARKET TAB (WhatsApp campaigns to customers) ── */}
+      {tab === 'market' && <WhatsApp embedded />}
     </>
   )
 }

@@ -4,7 +4,10 @@ import Layout from '../../components/Layout'
 import LoanReport from '../../components/LoanReport'
 import { supabase, fmt, fmtK, today } from '../../lib/supabase'
 
-export default function Loans() {
+// embedded: shown inside another screen (the cashier screen) without the admin menu
+const EmbedFrame = ({ children }) => <div style={{ padding:'20px 24px', maxWidth:1100, margin:'0 auto' }}>{children}</div>
+
+export default function Loans({ embedded = false }) {
   const [profile, setProfile] = useState(null)
   const [shop, setShop] = useState(null)
   const [loans, setLoans] = useState([])
@@ -100,10 +103,11 @@ export default function Loans() {
 
   if (loading) return <div style={{display:'flex',alignItems:'center',justifyContent:'center',height:'100vh',background:'#F6F7FB'}}><div style={{width:36,height:36,border:'3px solid #DCDFEC',borderTopColor:'#9A5B00',borderRadius:'50%',animation:'spin 0.8s linear infinite'}}/><style>{`@keyframes spin{to{transform:rotate(360deg)}}`}</style></div>
 
+  const Frame = embedded ? EmbedFrame : Layout
   return (
     <>
-      <Head><title>Loans — TheDashboard</title></Head>
-      <Layout title="Loan Management" shop={shop} profile={profile}>
+      {!embedded && <Head><title>Loans — TheDashboard</title></Head>}
+      <Frame title="Loan Management" shop={shop} profile={profile}>
         <style>{`@keyframes spin{to{transform:rotate(360deg)}} input::placeholder{color:#8A8FAE}`}</style>
         {toast && <div style={{position:'fixed',top:20,right:20,background:toast.c,color:'#FFFFFF',padding:'12px 20px',borderRadius:10,fontWeight:700,fontSize:13,zIndex:9999}}>{toast.msg}</div>}
 
@@ -245,7 +249,7 @@ export default function Loans() {
             </div>
           )}
         </div>
-      </Layout>
+      </Frame>
     </>
   )
 }
