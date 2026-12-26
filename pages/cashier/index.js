@@ -32,6 +32,10 @@ export default function CashierPOS() {
   const [saving, setSaving] = useState(false)
   const [toast, setToast] = useState('')
   const [tab, setTab] = useState('pos')
+  // Cashier's own expenses (same as the app's MY EXPENSES)
+  const [myExps, setMyExps] = useState([])
+  const [expForm, setExpForm] = useState({ category: 'Transport', description: '', amount: '', expense_date: today() })
+  const [savingExp, setSavingExp] = useState(false)
   const [sales, setSales] = useState([])
   const [loading, setLoading] = useState(true)
   const [posTab, setPosTab] = useState('retail')
@@ -61,6 +65,21 @@ export default function CashierPOS() {
   }, [])
 
   const showToast = (msg, c = '#0B7A6C') => { setToast({ msg, c }); setTimeout(() => setToast(''), 3000) }
+
+  const saveExpense = async () => {
+    const amount = parseFloat(expForm.amount)
+    if (!amount || amount <= 0) { showToast('Enter an amount', '#B93A16'); return }
+    setSavingExp(true)
+    const { data, error } = await supabase.from('expenses').insert({
+      shop_id: shop.id, added_by: profile.id, added_by_role: 'cashier',
+      category: expForm.category, description: expForm.description.trim() || null, amount, expense_date: expForm.expense_date || today(),
+    }).select().single()
+    setSavingExp(false)
+    if (error) { showToast('Could not save: ' + error.message, '#B93A16'); return }
+    setMyExps(p => [data, ...p])
+    setExpForm({ category: 'Transport', description: '', amount: '', expense_date: today() })
+    showToast('Expense recorded: ' + fmt(amount))
+  }
 
   const loadData = async () => {
     const { data: { user } } = await supabase.auth.getUser()
@@ -93,6 +112,8 @@ export default function CashierPOS() {
     setProducts(prodList)
     setCustomFields(cf.data || [])
     setSales(sr.data || [])
+    supabase.from('expenses').select('*').eq('shop_id', shopId).eq('added_by', user.id).order('created_at', { ascending: false }).limit(200)
+      .then(({ data }) => setMyExps(data || []))
     const { data: sfData } = await supabase.from('app_users').select('id,full_name').eq('shop_id', shopId).order('full_name')
     setStaffList((sfData || []).filter(u => u.full_name))
     setLoading(false)
@@ -450,7 +471,7 @@ export default function CashierPOS() {
           </div>
         </div>
         <div style={{ display:'flex', gap:4 }}>
-          {[['pos','🛒','POS'], ['summary','📊','Summary'], ['history','📋','History']].map(([k, ic, l]) => (
+          {[['pos','🛒','POS'], ['summary','📊','Summary'], ['history','📋','History'], ['expenses','💸','Expenses']].map(([k, ic, l]) => (
             <button key={k} onClick={() => setTab(k)} className="nav-btn" style={{ padding:'7px 14px', borderRadius:8, border:'none', background: tab===k ? 'rgba(45,47,143,0.2)' : 'transparent', color: tab===k ? '#2D2F8F' : '#5B607E', fontWeight: tab===k ? 700 : 400, fontSize:12, cursor:'pointer', display:'flex', alignItems:'center', gap:5, borderBottom: tab===k ? '2px solid #2D2F8F' : '2px solid transparent' }}>{ic} {l}</button>
           ))}
           <div style={{ width:1, background:'#ECEEF7', margin:'8px 6px' }} />
@@ -761,6 +782,65 @@ export default function CashierPOS() {
           </div>
         </div>
       )}
+
+      {/* ── EXPENSES TAB (cashier's own) ── */}
+      {tab === 'expenses' && (() => {
+        const CATS = [['Transport','🚌'],['Small Purchase','🛍️'],['Cleaning','🧹'],['Packaging','📦'],['Miscellaneous','📝']]
+        const icon = c => (CATS.find(x => x[0] === c) || [0, '📝'])[1]
+        const t = today(), m = t.slice(0, 7)
+        const todayTot = myExps.filter(e => e.expense_date === t).reduce((a, e) => a + Number(e.amount || 0), 0)
+        const monthTot = myExps.filter(e => (e.expense_date || '').startsWith(m)).reduce((a, e) => a + Number(e.amount || 0), 0)
+        const inp = { width:'100%', padding:'11px 12px', borderRadius:10, border:'1px solid #DCDFEC', fontSize:14, boxSizing:'border-box', background:'#fff', color:'#15183A' }
+        return (
+          <div style={{ padding:'24px', maxWidth:960, margin:'0 auto', display:'grid', gridTemplateColumns:'minmax(0,1fr) minmax(0,1.3fr)', gap:18 }} className="exp-grid">
+            <style>{`@media (max-width:760px){.exp-grid{grid-template-columns:1fr !important}}`}</style>
+            <div style={{ background:'#fff', border:'1px solid #ECEEF7', borderRadius:18, padding:22, alignSelf:'start' }}>
+              <p style={{ fontSize:12, fontWeight:800, color:'#B93A16', letterSpacing:1, marginBottom:4 }}>ADD EXPENSE</p>
+              <p style={{ fontSize:12, color:'#8A8FAE', marginBottom:16 }}>Money you spent from the shop today</p>
+              <p style={{ fontSize:10, fontWeight:700, color:'#5B607E', letterSpacing:1, marginBottom:8 }}>CATEGORY</p>
+              <div style={{ display:'flex', flexWrap:'wrap', gap:6, marginBottom:14 }}>
+                {CATS.map(([c, ic]) => (
+                  <button key={c} onClick={() => setExpForm(f => ({ ...f, category: c }))} style={{ padding:'7px 11px', borderRadius:20, cursor:'pointer', fontSize:12, fontWeight:600,
+                    border: expForm.category === c ? '1.5px solid #B93A16' : '1px solid #DCDFEC', background: expForm.category === c ? 'rgba(185,58,22,0.08)' : '#fff', color: expForm.category === c ? '#B93A16' : '#5B607E' }}>{ic} {c}</button>
+                ))}
+              </div>
+              <p style={{ fontSize:10, fontWeight:700, color:'#5B607E', letterSpacing:1, marginBottom:6 }}>AMOUNT (TZS) *</p>
+              <input type="number" min="0" placeholder="e.g. 5000" value={expForm.amount} onChange={e => setExpForm(f => ({ ...f, amount: e.target.value }))} style={{ ...inp, marginBottom:12, fontSize:18, fontWeight:700 }} />
+              <p style={{ fontSize:10, fontWeight:700, color:'#5B607E', letterSpacing:1, marginBottom:6 }}>DESCRIPTION</p>
+              <input placeholder="e.g. Bodaboda to the store" value={expForm.description} onChange={e => setExpForm(f => ({ ...f, description: e.target.value }))} style={{ ...inp, marginBottom:12 }} />
+              <p style={{ fontSize:10, fontWeight:700, color:'#5B607E', letterSpacing:1, marginBottom:6 }}>DATE</p>
+              <input type="date" max={today()} value={expForm.expense_date} onChange={e => setExpForm(f => ({ ...f, expense_date: e.target.value }))} style={{ ...inp, marginBottom:16 }} />
+              <button onClick={saveExpense} disabled={savingExp} style={{ width:'100%', padding:'13px', borderRadius:12, border:'none', background:'#B93A16', color:'#fff', fontWeight:800, fontSize:14, cursor:'pointer', opacity: savingExp ? .6 : 1 }}>
+                {savingExp ? 'Saving…' : '+ Record Expense'}
+              </button>
+            </div>
+            <div>
+              <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:12, marginBottom:14 }}>
+                {[['Today', todayTot], ['This month', monthTot]].map(([l, v]) => (
+                  <div key={l} style={{ background:'rgba(185,58,22,0.06)', border:'1px solid rgba(185,58,22,0.18)', borderTop:'3px solid #B93A16', borderRadius:16, padding:'16px 18px' }}>
+                    <p style={{ fontSize:12, color:'#B93A16', fontWeight:700, marginBottom:6 }}>{l}</p>
+                    <p style={{ fontSize:22, fontWeight:900, color:'#15183A' }}>{fmt(v)}</p>
+                  </div>
+                ))}
+              </div>
+              <p style={{ fontSize:12, fontWeight:700, color:'#5B607E', marginBottom:10, letterSpacing:1 }}>MY EXPENSES</p>
+              <div style={{ background:'#fff', border:'1px solid #ECEEF7', borderRadius:18, overflow:'hidden' }}>
+                {myExps.slice(0, 60).map((e, i) => (
+                  <div key={e.id} style={{ display:'flex', alignItems:'center', gap:12, padding:'12px 16px', borderTop: i ? '1px solid #F0F1F7' : 'none' }}>
+                    <span style={{ fontSize:20 }}>{icon(e.category)}</span>
+                    <div style={{ flex:1, minWidth:0 }}>
+                      <p style={{ fontSize:13, fontWeight:700, color:'#15183A' }}>{e.category}</p>
+                      <p style={{ fontSize:11, color:'#8A8FAE', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{e.expense_date}{e.description ? ' · ' + e.description : ''}</p>
+                    </div>
+                    <p style={{ fontSize:14, fontWeight:800, color:'#B93A16', whiteSpace:'nowrap' }}>{fmt(e.amount)}</p>
+                  </div>
+                ))}
+                {!myExps.length && <p style={{ padding:'40px', textAlign:'center', color:'#8A8FAE', fontSize:13 }}>💸 No expenses recorded yet</p>}
+              </div>
+            </div>
+          </div>
+        )
+      })()}
 
       {/* ── HISTORY TAB ── */}
       {tab === 'history' && (
