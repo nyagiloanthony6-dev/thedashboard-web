@@ -53,7 +53,9 @@ export default function App({ Component, pageProps }) {
       const pub = PUBLIC.includes(router.pathname)
 
       if (!session && !pub) {
-        router.push('/auth/login')
+        // remember where they were going (e.g. /admin/shops) so login can return there
+        const next = router.asPath && router.asPath !== '/' ? '?next=' + encodeURIComponent(router.asPath) : ''
+        router.push('/auth/login' + next)
         return
       }
 
@@ -68,7 +70,8 @@ export default function App({ Component, pageProps }) {
 
         // Redirect from login page to home
         if (router.pathname === '/auth/login') {
-          router.push(homeRoute)
+          const next = typeof router.query.next === 'string' && /^\/(?!\/)/.test(router.query.next) ? router.query.next : ''
+          router.push(next || homeRoute)
           return
         }
 

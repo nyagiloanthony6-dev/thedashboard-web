@@ -46,7 +46,9 @@ export default function Login() {
     const { data: prof } = await supabase.from('app_users').select('role').eq('id', userId).single()
     const role = prof?.role || 'shop_admin'
     const routes = { shop_admin:'/dashboard', super_admin:'/dashboard', cashier:'/cashier', sales_rep:'/rep', shop_clerk:'/store/shop', storekeeper:'/store/release' }
-    router.push(routes[role] || '/dashboard')
+    // came from a link (e.g. /admin/shops): go back there; the app's guard still checks the page is allowed
+    const next = typeof router.query.next === 'string' && /^\/(?!\/)/.test(router.query.next) ? router.query.next : ''
+    router.push(next || routes[role] || '/dashboard')
   }
 
   return (
