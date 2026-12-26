@@ -139,7 +139,7 @@ export default function CashierPOS() {
   const categories = ['All', ...new Set(products.map(p => p.category).filter(Boolean))]
   const filtProds = products.filter(p => {
     const stock = posTab === 'wholesale' ? (p.wholesale_stock || 0) : (p.retail_stock || p.stock || 0)
-    if (stock <= 0) return false
+    if (p.track_stock !== false && stock <= 0) return false   // dishes/services (no stock count) always show
     const q = search.toLowerCase()
     if (q) return p.name.toLowerCase().includes(q) || Object.values(p._cfv || {}).some(v => String(v).toLowerCase().includes(q))
     return cat === 'All' || p.category === cat
@@ -209,6 +209,7 @@ export default function CashierPOS() {
             await storeSell(storeItems, saleRef)
           } else {
             for (const c of cart) {
+              if (c.track_stock === false) continue   // no stock count to reduce
               const field = posTab === 'wholesale' ? 'wholesale_stock' : 'retail_stock'
               const cur = posTab === 'wholesale' ? (c.wholesale_stock || 0) : (c.retail_stock || c.stock || 0)
               await supabase.from('products').update({ [field]: Math.max(0, cur - c.qty) }).eq('id', c.id)
@@ -494,10 +495,10 @@ export default function CashierPOS() {
                 const icon = catIcons[c] || '📦'
                 const count = c === 'All' ? products.filter(p => {
                   const stock = posTab === 'wholesale' ? (p.wholesale_stock || 0) : (p.retail_stock || p.stock || 0)
-                  return stock > 0
+                  return stock > 0 || p.track_stock === false
                 }).length : products.filter(p => {
                   const stock = posTab === 'wholesale' ? (p.wholesale_stock || 0) : (p.retail_stock || p.stock || 0)
-                  return stock > 0 && p.category === c
+                  return (stock > 0 || p.track_stock === false) && p.category === c
                 }).length
                 return (
                   <button key={c} onClick={() => { setCat(c); setSearch('') }} className="cat-btn"
@@ -568,8 +569,8 @@ export default function CashierPOS() {
                     {pn && <p style={{ fontSize:9, color:'#2D2F8F', fontFamily:'monospace', marginBottom:5, letterSpacing:0.5 }}>#{pn}</p>}
                     <p style={{ fontSize:14, fontWeight:800, color:'#0B7A6C', letterSpacing:-0.3 }}>{fmt(price)}</p>
                     <div style={{ display:'flex', alignItems:'center', gap:4, marginTop:4 }}>
-                      <div style={{ width:5, height:5, borderRadius:'50%', background: stock > 10 ? '#0B7A6C' : stock > 0 ? '#9A5B00' : '#B93A16' }} />
-                      <p style={{ fontSize:9, color:'#8A8FAE' }}>{stock} in stock</p>
+                      <div style={{ width:5, height:5, borderRadius:'50%', background: p.track_stock === false || stock > 10 ? '#0B7A6C' : stock > 0 ? '#9A5B00' : '#B93A16' }} />
+                      <p style={{ fontSize:9, color:'#8A8FAE' }}>{p.track_stock === false ? 'Available' : stock + ' in stock'}</p>
                     </div>
                   </button>
                 )

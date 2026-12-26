@@ -243,10 +243,11 @@ export default function Sales() {
     const isWhs = posTab === 'wholesale'
     const price = isWhs ? (p.wholesale_price || 0) : (p.sell_price || 0)
     const stock = isWhs ? (p.wholesale_stock || 0) : (p.retail_stock || p.stock || 0)
-    if (stock === 0) { showToast('Out of stock!', '#B93A16'); return }
+    const untracked = p.track_stock === false   // dishes/services: sell without a stock count
+    if (!untracked && stock === 0) { showToast('Out of stock!', '#B93A16'); return }
     setCart(prev => {
       const ex = prev.find(c => c.id === p.id && c.sale_type === (isWhs ? 'wholesale' : 'retail'))
-      if (ex) return ex.qty >= stock ? prev : prev.map(c => c.id === p.id && c.sale_type === ex.sale_type ? { ...c, qty: c.qty + 1 } : c)
+      if (ex) return !untracked && ex.qty >= stock ? prev : prev.map(c => c.id === p.id && c.sale_type === ex.sale_type ? { ...c, qty: c.qty + 1 } : c)
       return [...prev, { ...p, sell_price: price, stock, qty: 1, sale_type: isWhs ? 'wholesale' : 'retail' }]
     })
   }
@@ -255,7 +256,7 @@ export default function Sales() {
     if (qty <= 0) { setCart(p => p.filter(c => !(c.id === id && c.sale_type === saleType))); return }
     const prod = prods.find(p => p.id === id)
     const maxStock = saleType === 'wholesale' ? (prod?.wholesale_stock || 0) : (prod?.retail_stock || prod?.stock || 0)
-    setCart(p => p.map(c => c.id === id && c.sale_type === saleType ? { ...c, qty: Math.min(qty, maxStock) } : c))
+    setCart(p => p.map(c => c.id === id && c.sale_type === saleType ? { ...c, qty: prod?.track_stock === false ? qty : Math.min(qty, maxStock) } : c))
   }
 
   const subtotal = cart.reduce((a, c) => a + c.sell_price * c.qty, 0)
@@ -316,6 +317,7 @@ export default function Sales() {
         await storeSell(storeItems, saleRef)
       } else {
         for (const c of cart) {
+          if (c.track_stock === false) continue   // no stock count to reduce
           if (c.sale_type === 'wholesale') await supabase.from('products').update({ wholesale_stock: Math.max(0, c.stock - c.qty) }).eq('id', c.id)
           else await supabase.from('products').update({ stock: Math.max(0, c.stock - c.qty), retail_stock: Math.max(0, c.stock - c.qty) }).eq('id', c.id)
         }
@@ -372,7 +374,7 @@ export default function Sales() {
   const filtProds = prods.filter(p => {
     const q = searchQ.toLowerCase()
     const stock = posTab === 'wholesale' ? (p.wholesale_stock || 0) : (p.retail_stock || p.stock || 0)
-    if (stock === 0 && posTab !== 'wholesale') return false
+    if (stock === 0 && posTab !== 'wholesale' && p.track_stock !== false) return false
     const matchQ = !q || p.name.toLowerCase().includes(q) || (p.category || '').toLowerCase().includes(q) || Object.values(p._cfv || {}).some(v => String(v).toLowerCase().includes(q))
     return matchQ && (cat === 'All' || p.category === cat)
   })

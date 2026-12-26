@@ -80,7 +80,7 @@ export default function Dashboard() {
   const mode=['retail','wholesale'].includes(shop?.sale_mode)?shop.sale_mode:'both'
   const lowKind=p=>mode!=='both'?mode:(p.product_type==='wholesale'?'wholesale':'retail')
   const lowQty=p=>lowKind(p)==='wholesale'?(p.wholesale_stock||0):(p.retail_stock||p.stock||0)
-  const lowStock=products.filter(p=>lowQty(p)<(p.low_stock_alert||10)).sort((a,b)=>lowQty(a)-lowQty(b))
+  const lowStock=products.filter(p=>p.track_stock!==false&&lowQty(p)<(p.low_stock_alert||10)).sort((a,b)=>lowQty(a)-lowQty(b))
 
   const chartData=MONTHS.map((m,mi)=>{
     const ms=sales.filter(s=>{const d=new Date(s.sale_date||s.created_at);return d.getFullYear()===now.getFullYear()&&d.getMonth()===mi})

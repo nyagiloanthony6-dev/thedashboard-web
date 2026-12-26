@@ -102,7 +102,7 @@ export default function Stock() {
   }
 
   const openAdd=()=>{setEditProd(null);setForm({name:'',category:'',image_emoji:'📦',buy_price:'',sell_price:'',wholesale_price:'',retail_stock:'0',wholesale_stock:'0',box_qty:'1',unit:'unit',product_type:'retail',low_stock_alert:'10',min_sell_price:''});setCustomCat('');setCustomFieldValues({});setShowModal(true)}
-  const openEdit=p=>{setEditProd(p);setForm({name:p.name,category:p.category||'',image_emoji:p.image_emoji||'📦',buy_price:String(p.buy_price||''),sell_price:String(p.sell_price||''),wholesale_price:String(p.wholesale_price||''),retail_stock:String(p.retail_stock||p.stock||''),wholesale_stock:String(p.wholesale_stock||''),box_qty:String(p.box_qty||1),unit:p.unit||'unit',product_type:p.product_type||'retail',low_stock_alert:String(p.low_stock_alert||10),min_sell_price:String(p.min_sell_price||'')});setCustomCat('');const cfv={};customFields.forEach(f=>{cfv[f.id]=p._cfv?.[f.id]||''});setCustomFieldValues(cfv);setShowModal(true)}
+  const openEdit=p=>{setEditProd(p);setForm({name:p.name,category:p.category||'',image_emoji:p.image_emoji||'📦',buy_price:String(p.buy_price||''),sell_price:String(p.sell_price||''),wholesale_price:String(p.wholesale_price||''),retail_stock:String(p.retail_stock||p.stock||''),wholesale_stock:String(p.wholesale_stock||''),box_qty:String(p.box_qty||1),unit:p.unit||'unit',product_type:p.product_type||'retail',low_stock_alert:String(p.low_stock_alert||10),min_sell_price:String(p.min_sell_price||''),track_stock:p.track_stock!==false});setCustomCat('');const cfv={};customFields.forEach(f=>{cfv[f.id]=p._cfv?.[f.id]||''});setCustomFieldValues(cfv);setShowModal(true)}
 
   const saveMissingSell=async(prod)=>{
     const val=parseFloat(missingSellPrices[prod.id])
@@ -336,6 +336,8 @@ export default function Stock() {
     if(!form.name.trim()){alert('Enter product name');return}
     setSaving(true)
     const d={name:form.name.trim(),category:form.category,image_emoji:form.image_emoji,buy_price:parseFloat(form.buy_price)||0,sell_price:parseFloat(form.sell_price)||0,wholesale_price:parseFloat(form.wholesale_price)||0,stock:parseInt(form.retail_stock)||0,retail_stock:parseInt(form.retail_stock)||0,wholesale_stock:parseInt(form.wholesale_stock)||0,box_qty:parseInt(form.box_qty)||1,unit:form.unit,product_type:form.product_type,low_stock_alert:parseInt(form.low_stock_alert)||10,is_active:true,shop_id:shop.id,min_sell_price:form.min_sell_price?parseFloat(form.min_sell_price):null}
+    // Only send track_stock when it matters, so shops that haven't run its SQL yet can still save
+    if(form.track_stock===false||(editProd&&'track_stock' in editProd)) d.track_stock=form.track_stock!==false
     // Store shops: quantities only change through Store (Pokea / Hesabu)
     // New items: the opening stock typed here is recorded through Store as "Stock ya mwanzo"
     const openR=parseInt(form.retail_stock)||0, openW=parseInt(form.wholesale_stock)||0
@@ -405,7 +407,7 @@ export default function Stock() {
       <Head><title>Stock — TheDashboard</title></Head>
       <Layout title="Stock Management" shop={shop} profile={profile}>
         <div style={{display:'grid',gridTemplateColumns:'repeat(3,1fr)',gap:12,marginBottom:12}}>
-          {[{l:'Products',v:products.length,c:'#2D2F8F'},{l:'Low Stock',v:products.filter(p=>getStock(p)<(p.low_stock_alert||10)).length,c:'#B93A16'},{l:'Categories',v:new Set(products.map(p=>p.category).filter(Boolean)).size,c:'#0F7375'}].map(k=>(
+          {[{l:'Products',v:products.length,c:'#2D2F8F'},{l:'Low Stock',v:products.filter(p=>p.track_stock!==false&&getStock(p)<(p.low_stock_alert||10)).length,c:'#B93A16'},{l:'Categories',v:new Set(products.map(p=>p.category).filter(Boolean)).size,c:'#0F7375'}].map(k=>(
             <div key={k.l} style={card}><p style={{fontSize:10,color:'#5B607E',letterSpacing:0.8}}>{k.l.toUpperCase()}</p><p style={{fontSize:22,fontWeight:900,color:k.c,marginTop:6}}>{k.v}</p></div>
           ))}</div>
         <div style={{display:'grid',gridTemplateColumns:'repeat(3,1fr)',gap:12,marginBottom:20}}>
@@ -440,7 +442,7 @@ export default function Stock() {
             </thead>
             <tbody>
               {filtered.map((p,i)=>{
-                const stock=getStock(p),low=stock<(p.low_stock_alert||10)
+                const stock=getStock(p),low=p.track_stock!==false&&stock<(p.low_stock_alert||10)
                 return(
                   <tr key={p.id} style={{borderBottom:i<filtered.length-1?'1px solid #DCDFEC':'none'}} onMouseEnter={e=>e.currentTarget.style.background='rgba(21,24,58,0.02)'} onMouseLeave={e=>e.currentTarget.style.background='transparent'}>
                     <td style={{padding:'12px 16px'}}>
@@ -524,7 +526,7 @@ export default function Stock() {
                 <tbody>
                   {reportFiltered.map((p,i)=>{
                     const stock=getStock(p)
-                    const low=stock<(p.low_stock_alert||10)
+                    const low=p.track_stock!==false&&stock<(p.low_stock_alert||10)
                     const partNo=partField?p._cfv?.[partField.id]||'—':'—'
                     const sellPrice=p.product_type==='wholesale'?(p.wholesale_price||0):(p.sell_price||0)
                     return(
@@ -607,6 +609,15 @@ export default function Stock() {
                       <button key={t} onClick={()=>setForm(p=>({...p,product_type:t}))} style={{flex:1,padding:'9px',borderRadius:8,border:'1px solid',borderColor:form.product_type===t?'#2D2F8F':'#DCDFEC',background:form.product_type===t?'rgba(45,47,143,0.15)':'transparent',color:form.product_type===t?'#2D2F8F':'#5B607E',fontSize:12,fontWeight:700,textTransform:'capitalize'}}>{t}</button>
                     ))}
                   </div>
+                </div>
+                <div style={{gridColumn:'1/-1'}}>
+                  <button type="button" onClick={()=>setForm(p=>({...p,track_stock:p.track_stock===false}))} style={{width:'100%',display:'flex',alignItems:'center',gap:12,textAlign:'left',padding:'12px 14px',borderRadius:10,cursor:'pointer',border:'1px solid '+(form.track_stock===false?'#F2A007':'#DCDFEC'),background:form.track_stock===false?'rgba(242,160,7,0.08)':'#F6F7FB'}}>
+                    <span style={{flex:1}}>
+                      <span style={{display:'block',fontWeight:700,fontSize:13,color:'#15183A'}}>Track stock</span>
+                      <span style={{display:'block',fontSize:11,color:'#5B607E',marginTop:2}}>{form.track_stock===false?'Off: sells any time, no stock count (dishes, services)':'On: counts stock, warns when low or out'}</span>
+                    </span>
+                    <span style={{width:42,height:24,borderRadius:12,padding:3,boxSizing:'border-box',background:form.track_stock===false?'#B8BBD0':'#0B7A6C',display:'flex',justifyContent:form.track_stock===false?'flex-start':'flex-end'}}><span style={{width:18,height:18,borderRadius:9,background:'#fff'}}/></span>
+                  </button>
                 </div>
                 {customFields.length>0&&<div style={{gridColumn:'1/-1',borderTop:'1px solid #DCDFEC',paddingTop:14,marginTop:4}}>
                   <p style={{fontSize:10,color:'#0F7375',letterSpacing:0.8,fontWeight:700,marginBottom:10}}>🏷️ CUSTOM FIELDS</p>
