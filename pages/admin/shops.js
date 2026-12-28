@@ -152,7 +152,7 @@ function Frame({ children, section, go, lang, setLang }) {
             ))}
           </nav>
         )}
-        <main className="sa-main">{children}</main>
+        <main className="sa-main td-main">{children}</main>
       </div>
       <style jsx global>{`
         .sa-wrap { display: flex; max-width: 1280px; margin: 0 auto; }
