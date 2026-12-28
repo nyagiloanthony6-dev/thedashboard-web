@@ -40,6 +40,16 @@ const C = { bg:'#F6F7FB', surface:'#FFFFFF', sunk:'#ECEEF7', ink:'#15183A', mute
 export default function Layout({ children, title, shop, profile }) {
   const router = useRouter()
   const [col, setCol] = useState(false)
+  // Phones: the side menu becomes a drawer opened from a ☰ button
+  const [mobile, setMobile] = useState(false)
+  const [drawer, setDrawer] = useState(false)
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 760px)')
+    const on = () => setMobile(mq.matches); on()
+    mq.addEventListener ? mq.addEventListener('change', on) : mq.addListener(on)
+    return () => { mq.removeEventListener ? mq.removeEventListener('change', on) : mq.removeListener(on) }
+  }, [])
+  useEffect(() => { setDrawer(false) }, [router.asPath])
   const [modules, setModules] = useState(cachedModules)
   useEffect(() => { if (shop?.id) loadModules(shop.id).then(setModules) }, [shop?.id])
   const platform = usePlatformAdmin()
@@ -57,6 +67,7 @@ export default function Layout({ children, title, shop, profile }) {
   }
   const nav = [...NAV.filter(n => (!n.module || (modules && modules[n.module])) && featureOn(features, PAGE_FEATURE[n.href])), ...(platform ? [{ href: '/admin/shops', icon: 'building', label: 'Serengeti Admin' }] : [])]
 
+  const colNow = col && !mobile
   const active = (href) => router.pathname === href || (href !== '/reports' && router.pathname.startsWith(href + '/')) || (href === '/store/owner' && router.pathname.startsWith('/store'))
 
   if (isStoreOnly(modules)) return (
@@ -67,17 +78,18 @@ export default function Layout({ children, title, shop, profile }) {
 
   return (
     <div style={{ display:'flex', minHeight:'100vh', background:C.bg }}>
-      <aside style={{ width:col?64:236, background:C.surface, borderRight:`1px solid ${C.line}`, display:'flex', flexDirection:'column', flexShrink:0, position:'sticky', top:0, height:'100vh', overflowY:'auto', overflowX:'hidden', transition:'width 0.2s' }}>
-        <div style={{ padding:col?'16px 13px':'18px 16px', borderBottom:`1px solid ${C.line}`, display:'flex', alignItems:'center', gap:10 }}>
+      {mobile && drawer && <div onClick={() => setDrawer(false)} style={{ position:'fixed', inset:0, background:'rgba(21,24,58,.35)', zIndex:1000 }} />}
+      <aside style={{ ...(mobile ? { position:'fixed', left:0, top:0, zIndex:1001, transform: drawer ? 'none' : 'translateX(-105%)', transition:'transform .22s ease', boxShadow: drawer ? '0 0 40px rgba(21,24,58,.25)' : 'none' } : {}), width:(col&&!mobile)?64:236, background:C.surface, borderRight:`1px solid ${C.line}`, display:'flex', flexDirection:'column', flexShrink:0, position: mobile ? 'fixed' : 'sticky', top:0, height:'100dvh', overflowY:'auto', overflowX:'hidden', transition:'width 0.2s' }}>
+        <div style={{ padding:colNow?'16px 13px':'18px 16px', borderBottom:`1px solid ${C.line}`, display:'flex', alignItems:'center', gap:10 }}>
           <TDMark size={36} />
-          {!col && (
+          {!colNow && (
             <div style={{ minWidth:0 }}>
               <p style={{ fontFamily:'var(--display)', fontWeight: 700, fontSize:15, letterSpacing:'-0.01em', whiteSpace:'nowrap' }}>TheDashboard</p>
               <p style={{ fontSize:11, color:C.muted, marginTop:2 }}>by <SLWordmark size={11} /></p>
             </div>
           )}
         </div>
-        {!col && shop && (
+        {!colNow && shop && (
           <div style={{ padding:'10px 16px', borderBottom:`1px solid ${C.line}` }}>
             <p style={{ fontSize:10, color:C.muted, letterSpacing:0.8, fontWeight:600, marginBottom:2 }}>SHOP</p>
             {shopsInGroup.length > 1 ? (
@@ -95,37 +107,40 @@ export default function Layout({ children, title, shop, profile }) {
           {nav.map(n => {
             const on = active(n.href)
             return (
-              <Link key={n.href} href={n.href} title={col ? n.label : undefined}
+              <Link key={n.href} href={n.href} title={colNow ? n.label : undefined}
                 style={{ display:'flex', alignItems:'center', gap:10, padding:'7px 8px', borderRadius:8, marginBottom:1, background:on?C.sunk:'transparent', color:on?C.ink:C.muted, textDecoration:'none', fontSize:14, fontWeight:on?600:500, whiteSpace:'nowrap' }}>
                 <span style={{ width:32, height:26, borderRadius:999, display:'inline-flex', alignItems:'center', justifyContent:'center', flexShrink:0, background:on?C.saffron:'transparent', color:on?C.ink:C.muted }}>
                   <Icon name={n.icon} size={18} />
                 </span>
-                {!col && n.label}
+                {!colNow && n.label}
               </Link>
             )
           })}
         </nav>
         <div style={{ padding:'8px', borderTop:`1px solid ${C.line}` }}>
           <button onClick={() => setCol(p=>!p)} style={{ display:'flex', alignItems:'center', gap:10, width:'100%', padding:'8px', borderRadius:8, background:'transparent', border:'none', color:C.muted, fontSize:14 }}>
-            <span style={{ width:32, display:'inline-flex', justifyContent:'center' }}><Icon name={col?'expand':'collapse'} size={18} /></span>{!col&&'Collapse'}
+            <span style={{ width:32, display:'inline-flex', justifyContent:'center' }}><Icon name={colNow?'expand':'collapse'} size={18} /></span>{!colNow&&'Collapse'}
           </button>
           <button onClick={async()=>{ await supabase.auth.signOut(); window.location.href='/auth/login' }} style={{ display:'flex', alignItems:'center', gap:10, width:'100%', padding:'8px', borderRadius:8, background:'transparent', border:'none', color:C.coral, fontSize:14 }}>
-            <span style={{ width:32, display:'inline-flex', justifyContent:'center' }}><Icon name="logout" size={18} /></span>{!col&&'Logout'}
+            <span style={{ width:32, display:'inline-flex', justifyContent:'center' }}><Icon name="logout" size={18} /></span>{!colNow&&'Logout'}
           </button>
         </div>
       </aside>
 
-      <main style={{ flex:1, overflow:'auto', minWidth:0 }}>
-        <div style={{ padding:'14px 24px', borderBottom:`1px solid ${C.line}`, display:'flex', alignItems:'center', justifyContent:'space-between', background:'rgba(246,247,251,0.92)', backdropFilter:'blur(8px)', position:'sticky', top:0, zIndex:10 }}>
-          <h1 style={{ fontFamily:'var(--display)', fontSize:18, fontWeight: 700, letterSpacing:'-0.01em' }}>{title}</h1>
+      <main className="td-main" style={{ flex:1, overflow:'auto', minWidth:0 }}>
+        <div style={{ padding: mobile ? '10px 12px' : '14px 24px', borderBottom:`1px solid ${C.line}`, display:'flex', alignItems:'center', justifyContent:'space-between', background:'rgba(246,247,251,0.92)', backdropFilter:'blur(8px)', position:'sticky', top:0, zIndex:10 }}>
+          <div style={{ display:'flex', alignItems:'center', gap:10, minWidth:0 }}>
+            {mobile && <button onClick={() => setDrawer(true)} aria-label="Menu" style={{ width:38, height:38, borderRadius:10, border:`1px solid ${C.line}`, background:C.surface, fontSize:18, lineHeight:1, color:C.ink, flexShrink:0 }}>☰</button>}
+            <h1 style={{ fontFamily:'var(--display)', fontSize: mobile ? 16 : 18, fontWeight: 700, letterSpacing:'-0.01em', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis' }}>{title}</h1>
+          </div>
           <div style={{ display:'flex', alignItems:'center', gap:10 }}>
-            {profile && <span style={{ fontSize:14, color:C.muted }}>{profile.full_name}</span>}
+            {profile && !mobile && <span style={{ fontSize:14, color:C.muted }}>{profile.full_name}</span>}
             <div style={{ width:34, height:34, background:C.indigo, borderRadius:'50%', display:'flex', alignItems:'center', justifyContent:'center', fontSize:14, fontWeight:700, color:'#FFFFFF' }}>
               {profile?.full_name?.charAt(0)?.toUpperCase()||'A'}
             </div>
           </div>
         </div>
-        <div style={{ padding:24 }}><NoticeBanner shopId={shop?.id} />{children}</div>
+        <div style={{ padding: mobile ? 12 : 24 }}><NoticeBanner shopId={shop?.id} />{children}</div>
       </main>
     </div>
   )

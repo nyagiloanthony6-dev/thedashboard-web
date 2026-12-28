@@ -34,6 +34,8 @@ export default function CashierPOS() {
   const [saving, setSaving] = useState(false)
   const [toast, setToast] = useState('')
   const [tab, setTab] = useState('pos')
+  const [cartOpen, setCartOpen] = useState(false)   // phones: the cart opens over the products
+  useEffect(() => { if (!cart.length) setCartOpen(false) }, [cart.length])
   const [features, setFeatures] = useState(null)   // tabs the platform admin turned off for this shop (Vipengele)
   const TAB_FEATURE = { sales: 'sales', loans: 'loans', expenses: 'expenses', market: 'whatsapp' }
   const [salesPeriod, setSalesPeriod] = useState('today')
@@ -284,7 +286,7 @@ export default function CashierPOS() {
   )
 
   return (
-    <>
+    <div className="td-main" style={{ minHeight:'100vh' }}>
       <Head><title>POS — {shop?.name}</title></Head>
       <style>{`
         * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -301,6 +303,22 @@ export default function CashierPOS() {
         .prod-card { transition: all 0.15s ease; }
         .cat-btn:hover { background: rgba(45,47,143,0.12) !important; color: #2D2F8F !important; }
         .nav-btn:hover { background: rgba(45,47,143,0.15) !important; }
+        .cs-cartbar, .cs-cart-close { display: none; }
+        @media (max-width: 760px) {
+          .cs-head { height: auto !important; padding: 8px 10px 6px !important; flex-wrap: wrap; gap: 6px; }
+          .cs-tabs { width: 100%; overflow-x: auto; flex-wrap: nowrap; -webkit-overflow-scrolling: touch; }
+          .cs-tabs button { flex-shrink: 0; padding: 7px 10px !important; }
+          .cs-pos { flex-direction: column; height: auto !important; min-height: calc(100dvh - 100px); }
+          .cs-cats { width: auto !important; border-right: none !important; border-bottom: 1px solid #ECEEF7; overflow-x: auto; flex-direction: row !important; }
+          .cs-cats > div:first-child { display: none; }
+          .cs-cats > div:last-child { display: flex; gap: 6px; padding: 8px !important; }
+          .cs-cats .cat-btn { width: auto !important; flex-shrink: 0; white-space: nowrap; background: #fff; border: 1px solid #ECEEF7 !important; }
+          .cs-center { overflow: visible !important; padding-bottom: 84px; }
+          .cs-cart { position: fixed !important; inset: 0; width: auto !important; z-index: 1200; transform: translateY(105%); transition: transform .25s ease; border-left: none !important; }
+          .cs-cart.open { transform: none; }
+          .cs-cartbar { display: flex; position: fixed; left: 10px; right: 10px; bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 1100; }
+          .cs-cart-close { display: inline-flex; }
+        }
       `}</style>
 
       {/* Toast */}
@@ -468,7 +486,7 @@ export default function CashierPOS() {
       )}
 
       {/* ── HEADER ── */}
-      <div style={{ background:'#FFFFFF', borderBottom:'1px solid #ECEEF7', padding:'0 20px', display:'flex', justifyContent:'space-between', alignItems:'center', height:56, position:'sticky', top:0, zIndex:100 }}>
+      <div className="cs-head" style={{ background:'#FFFFFF', borderBottom:'1px solid #ECEEF7', padding:'0 20px', display:'flex', justifyContent:'space-between', alignItems:'center', height:56, position:'sticky', top:0, zIndex:100 }}>
         <div style={{ display:'flex', alignItems:'center', gap:12 }}>
           <div style={{ width:34, height:34, background:'#2D2F8F', borderRadius:10, display:'flex', alignItems:'center', justifyContent:'center', fontWeight:900, fontSize:15, color:'#fff', boxShadow:'0 2px 8px rgba(45,47,143,0.4)' }}>
             {shop?.name?.charAt(0)}
@@ -478,7 +496,7 @@ export default function CashierPOS() {
             <p style={{ fontSize:10, color:'#8A8FAE', letterSpacing:0.3 }}>{profile?.full_name} · Cashier</p>
           </div>
         </div>
-        <div style={{ display:'flex', gap:4 }}>
+        <div className="cs-tabs" style={{ display:'flex', gap:4 }}>
           {[['pos','🛒','POS'], ['sales','🧾','Sales'], ['summary','📊','Summary'], ['loans','🤝','Loan'], ['expenses','💸','Expenses'], ['market','📣','Market']].filter(([k]) => featureOn(features, TAB_FEATURE[k])).map(([k, ic, l]) => (
             <button key={k} onClick={() => setTab(k)} className="nav-btn" style={{ padding:'7px 14px', borderRadius:8, border:'none', background: tab===k ? 'rgba(45,47,143,0.2)' : 'transparent', color: tab===k ? '#2D2F8F' : '#5B607E', fontWeight: tab===k ? 700 : 400, fontSize:12, cursor:'pointer', display:'flex', alignItems:'center', gap:5, borderBottom: tab===k ? '2px solid #2D2F8F' : '2px solid transparent' }}>{ic} {l}</button>
           ))}
@@ -489,10 +507,10 @@ export default function CashierPOS() {
 
       {/* ── POS TAB ── */}
       {tab === 'pos' && (
-        <div style={{ display:'flex', height:'calc(100vh - 56px)' }}>
+        <div className="cs-pos td-main" style={{ display:'flex', height:'calc(100vh - 56px)' }}>
 
           {/* ── LEFT CATEGORY SIDEBAR ── */}
-          <div style={{ width:160, background:'#F6F7FB', borderRight:'1px solid #ECEEF7', display:'flex', flexDirection:'column', flexShrink:0, overflowY:'auto' }}>
+          <div className="cs-cats" style={{ width:160, background:'#F6F7FB', borderRight:'1px solid #ECEEF7', display:'flex', flexDirection:'column', flexShrink:0, overflowY:'auto' }}>
             <div style={{ padding:'12px 10px 8px', borderBottom:'1px solid #ECEEF7' }}>
               <p style={{ fontSize:9, color:'#5B607E', letterSpacing:1.5, fontWeight:700, textTransform:'uppercase' }}>Categories</p>
             </div>
@@ -522,7 +540,7 @@ export default function CashierPOS() {
           </div>
 
           {/* ── CENTER: Search + Products ── */}
-          <div style={{ flex:1, display:'flex', flexDirection:'column', overflow:'hidden' }}>
+          <div className="cs-center" style={{ flex:1, display:'flex', flexDirection:'column', overflow:'hidden' }}>
             {/* Search bar + Retail/Wholesale toggle */}
             <div style={{ padding:'10px 14px', background:'#F6F7FB', borderBottom:'1px solid #ECEEF7', display:'flex', gap:8, alignItems:'center' }}>
               <div style={{ flex:1, position:'relative' }}>
@@ -592,11 +610,19 @@ export default function CashierPOS() {
             </div>
           </div>
 
+          {/* ── Phones: cart bar at the bottom ── */}
+          {cart.length > 0 && (
+            <button className="cs-cartbar" onClick={() => setCartOpen(true)} style={{ alignItems:'center', justifyContent:'space-between', padding:'14px 18px', borderRadius:14, border:'none', background:'#2D2F8F', color:'#fff', fontWeight:800, fontSize:15, boxShadow:'0 10px 30px rgba(21,24,58,.35)' }}>
+              <span>🛒 {cart.reduce((a, c) => a + c.qty, 0)} · {fmt(finalTotal)}</span><span style={{ color:'#F2A007' }}>View cart ›</span>
+            </button>
+          )}
+
           {/* ── RIGHT: Cart ── */}
-          <div style={{ width:320, background:'#F6F7FB', borderLeft:'1px solid #ECEEF7', display:'flex', flexDirection:'column', flexShrink:0 }}>
+          <div className={'cs-cart' + (cartOpen ? ' open' : '')} style={{ width:320, background:'#F6F7FB', borderLeft:'1px solid #ECEEF7', display:'flex', flexDirection:'column', flexShrink:0 }}>
             {/* Cart header */}
             <div style={{ padding:'14px 16px', borderBottom:'1px solid #ECEEF7', display:'flex', justifyContent:'space-between', alignItems:'center' }}>
               <div style={{ display:'flex', alignItems:'center', gap:8 }}>
+                <button className="cs-cart-close" onClick={() => setCartOpen(false)} aria-label="Back to products" style={{ width:34, height:34, borderRadius:10, border:'1px solid #DCDFEC', background:'#fff', alignItems:'center', justifyContent:'center', fontSize:16, color:'#15183A' }}>‹</button>
                 <span style={{ fontSize:16 }}>🛒</span>
                 <p style={{ fontWeight:700, fontSize:14 }}>Cart</p>
                 {cart.length > 0 && <span style={{ background:'rgba(45,47,143,0.2)', color:'#2D2F8F', borderRadius:20, padding:'1px 8px', fontSize:11, fontWeight:700 }}>{cart.length}</span>}
@@ -910,6 +936,6 @@ export default function CashierPOS() {
 
       {/* ── MARKET TAB (WhatsApp campaigns to customers) ── */}
       {tab === 'market' && <WhatsApp embedded />}
-    </>
+    </div>
   )
 }

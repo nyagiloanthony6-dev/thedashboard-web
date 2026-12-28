@@ -1,6 +1,7 @@
 import '../styles/globals.css'
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/router'
+import Head from 'next/head'
 import { supabase } from '../lib/supabase'
 import { loadModules, ownedShop, isPlatformAdmin, loadFeatures, featureOn, PAGE_FEATURE } from '../lib/store'
 
@@ -102,11 +103,23 @@ export default function App({ Component, pageProps }) {
     return () => subscription.unsubscribe()
   }, [router.pathname])
 
-  if (!ready) return (
+  if (!ready) return (<><Head>
+      {/* Phones use their real screen width (without this iPhone draws the page 980px wide and shrinks it) */}
+      <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+      <meta name="theme-color" content="#2D2F8F" />
+      <meta name="apple-mobile-web-app-capable" content="yes" />
+      <meta name="apple-mobile-web-app-title" content="TheDashboard" />
+    </Head>
     <div style={{display:'flex',alignItems:'center',justifyContent:'center',height:'100vh',background:'#F6F7FB'}}>
       <div style={{width:36,height:36,border:'3px solid #DCDFEC',borderTopColor:'#2D2F8F',borderRadius:'50%',animation:'spin 0.8s linear infinite'}}/>
       <style>{`@keyframes spin{to{transform:rotate(360deg)}}`}</style>
-    </div>
+    </div></>
   )
-  return <Component {...pageProps} />
+  return <><Head>
+      {/* Phones use their real screen width (without this iPhone draws the page 980px wide and shrinks it) */}
+      <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+      <meta name="theme-color" content="#2D2F8F" />
+      <meta name="apple-mobile-web-app-capable" content="yes" />
+      <meta name="apple-mobile-web-app-title" content="TheDashboard" />
+    </Head><Component {...pageProps} /></>
 }
