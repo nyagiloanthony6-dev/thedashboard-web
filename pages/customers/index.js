@@ -46,9 +46,10 @@ export default function Customers() {
       const spent = cs.length ? cs.reduce((a, x) => a + Number(x.total || 0), 0) : Number(c.total_spent || 0)
       const last = cs.map(x => x.sale_date || (x.created_at || '').slice(0, 10)).sort().pop() || ''
       const loans = cs.filter(x => x.payment_method === 'loan' || x.payment_method === 'split').length
-      return [c.name, asText(c.phone), c.email, c.address, cs.length || c.visit_count || 0, Math.round(spent), last, loans, (c.created_at || '').slice(0, 10), c.notes]
+      const d = String(c.phone || '').replace(/\D/g, ''), sms = d.startsWith('255') ? d : d.startsWith('0') && d.length === 10 ? '255' + d.slice(1) : d.length === 9 ? '255' + d : d
+      return [c.name, asText(c.phone), sms, c.email, c.address, cs.length || c.visit_count || 0, Math.round(spent), last, loans, (c.created_at || '').slice(0, 10), c.notes]
     })
-    const head = ['Name', 'Phone', 'Email', 'Address', 'Purchases', 'Total spent (TZS)', 'Last purchase', 'Loan sales', 'Customer since', 'Notes']
+    const head = ['Name', 'Phone', 'SMS number', 'Email', 'Address', 'Purchases', 'Total spent (TZS)', 'Last purchase', 'Loan sales', 'Customer since', 'Notes']
     const csv = '\uFEFF' + [head, ...rows].map(r => r.map((v, i) => i === 1 ? v : esc(v)).join(',')).join('\r\n')
     const a = document.createElement('a')
     a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
