@@ -37,6 +37,25 @@ export default function Customers() {
     setLoading(false)
   }
 
+  // Download the customer list (what's shown: current search and sort) as a CSV that opens in Excel
+  const downloadCustomers = () => {
+    const esc = v => { const t = String(v ?? ''); return /[",\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t }
+    const asText = v => v ? '="' + String(v).replace(/"/g, '') + '"' : ''   // keeps the leading 0 of phone numbers in Excel
+    const rows = sorted.map(c => {
+      const cs = sales.filter(x => x.customer_id === c.id)
+      const spent = cs.length ? cs.reduce((a, x) => a + Number(x.total || 0), 0) : Number(c.total_spent || 0)
+      const last = cs.map(x => x.sale_date || (x.created_at || '').slice(0, 10)).sort().pop() || ''
+      const loans = cs.filter(x => x.payment_method === 'loan' || x.payment_method === 'split').length
+      return [c.name, asText(c.phone), c.email, c.address, cs.length || c.visit_count || 0, Math.round(spent), last, loans, (c.created_at || '').slice(0, 10), c.notes]
+    })
+    const head = ['Name', 'Phone', 'Email', 'Address', 'Purchases', 'Total spent (TZS)', 'Last purchase', 'Loan sales', 'Customer since', 'Notes']
+    const csv = '\uFEFF' + [head, ...rows].map(r => r.map((v, i) => i === 1 ? v : esc(v)).join(',')).join('\r\n')
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
+    a.download = `${(shop?.name || 'shop').replace(/[^\w]+/g, '-')}-customers-${new Date().toISOString().slice(0, 10)}.csv`
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000)
+  }
+
   const mergeDuplicates = async () => {
     if (!confirm('Join customers that have the same phone number (any format, e.g. 0713 631 660 and 0713631660)?\n\nTheir sales, loans and contacts move to one customer, and the extra copies are removed. This cannot be undone.')) return
     const { data, error } = await supabase.rpc('td_merge_duplicate_customers', { p_shop: shop.id })
@@ -131,6 +150,7 @@ export default function Customers() {
               <button key={s.k} onClick={() => setSortBy(s.k)} style={{ padding: '8px 12px', borderRadius: 8, border: '1px solid', borderColor: sortBy === s.k ? '#2D2F8F' : '#DCDFEC', background: sortBy === s.k ? 'rgba(45,47,143,0.15)' : 'transparent', color: sortBy === s.k ? '#2D2F8F' : '#5B607E', fontSize: 12, fontWeight: sortBy === s.k ? 700 : 400, cursor: 'pointer' }}>{s.l}</button>
             ))}
           </div>
+          {['shop_admin','super_admin'].includes(profile?.role) && <button onClick={downloadCustomers} disabled={!sorted.length} title="Download the customers shown (search and sort apply) as a CSV for Excel" style={{ padding: '9px 14px', borderRadius: 8, background: '#fff', color: '#0B7A6C', fontWeight: 700, fontSize: 13, border: '1px solid #0B7A6C55', cursor: 'pointer', whiteSpace: 'nowrap' }}>⬇ Download ({sorted.length})</button>}
           {['shop_admin','super_admin'].includes(profile?.role) && <button onClick={mergeDuplicates} title="Join customers saved twice with the same phone number" style={{ padding: '9px 14px', borderRadius: 8, background: '#fff', color: '#2D2F8F', fontWeight: 700, fontSize: 13, border: '1px solid #2D2F8F55', cursor: 'pointer', whiteSpace: 'nowrap', marginRight: 8 }}>🔗 Merge duplicates</button>}
           <button onClick={() => { setEditCust(null); setForm({ name: '', phone: '', email: '', address: '', notes: '' }); setShowModal(true) }} style={{ padding: '9px 18px', borderRadius: 8, background: '#2D2F8F', color: '#FFFFFF', fontWeight: 700, fontSize: 13, border: 'none', cursor: 'pointer', whiteSpace: 'nowrap' }}>+ Add Customer</button>
         </div>
