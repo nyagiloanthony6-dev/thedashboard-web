@@ -63,6 +63,34 @@ export default function Sales() {
 
   // Sales history
   const [period, setPeriod] = useState('today')
+  // Pick any month or year (period 'pick'): loaded straight from the database, since the page keeps only the latest 500 sales
+  const [pickYear, setPickYear] = useState(new Date().getFullYear())
+  const [pickMonth, setPickMonth] = useState(new Date().getMonth())   // 0-11, or 'all' for the whole year
+  const [pickSales, setPickSales] = useState([])
+  const [pickLoading, setPickLoading] = useState(false)
+  useEffect(() => {
+    if (period !== 'pick' || !shop?.id) return
+    let gone = false
+    ;(async () => {
+      setPickLoading(true)
+      const pad = n => String(n).padStart(2, '0')
+      const from = pickMonth === 'all' ? `${pickYear}-01-01` : `${pickYear}-${pad(pickMonth + 1)}-01`
+      const end = pickMonth === 'all' ? new Date(pickYear + 1, 0, 1) : new Date(pickYear, pickMonth + 1, 1)
+      const to = `${end.getFullYear()}-${pad(end.getMonth() + 1)}-01`
+      const rows = []
+      for (let pg = 0; pg < 30; pg++) {
+        const { data, error } = await supabase.from('sales').select('*,customers(name,phone),sale_items(qty,unit_price,line_total,line_profit,product_name,products(name,image_emoji,category))')
+          .eq('shop_id', shop.id).or(`and(sale_date.gte.${from},sale_date.lt.${to}),and(sale_date.is.null,created_at.gte.${new Date(from + 'T00:00:00').toISOString()},created_at.lt.${new Date(to + 'T00:00:00').toISOString()})`)
+          .order('created_at', { ascending: false }).range(pg * 1000, pg * 1000 + 999)
+        if (error || !data) break
+        rows.push(...data); if (data.length < 1000) break
+      }
+      if (!gone) { setPickSales(rows); setPickLoading(false) }
+    })()
+    return () => { gone = true }
+  }, [period, pickYear, pickMonth, shop?.id])
+  const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December']
+  const pickLabel = pickMonth === 'all' ? String(pickYear) : `${MONTHS[pickMonth]} ${pickYear}`
   const [saleDetail, setSaleDetail] = useState(null)
   const [selectedPerson, setSelectedPerson] = useState(null)
 
@@ -361,10 +389,27 @@ export default function Sales() {
     if (period === 'year') return d.getFullYear() === now.getFullYear()
     return true
   }
+  const thisYear = new Date().getFullYear()
+  const PeriodPicker = ({ onPick }) => (
+    <div style={{ display: 'flex', gap: 6, alignItems: 'center', padding: '4px 6px 4px 10px', borderRadius: 8, border: '1px solid ' + (period === 'pick' ? '#2D2F8F' : '#DCDFEC'), background: period === 'pick' ? 'rgba(45,47,143,0.08)' : '#fff' }}>
+      <span style={{ fontSize: 12, color: '#5B607E', fontWeight: 700 }}>📅</span>
+      <select value={pickYear} onChange={e => { const y = Number(e.target.value); setPickYear(y); setPeriod('pick'); onPick && onPick() }}
+        style={{ border: 'none', background: 'transparent', fontSize: 13, fontWeight: 700, color: '#15183A', cursor: 'pointer', padding: '4px 2px' }}>
+        {Array.from({ length: 6 }, (_, i) => thisYear - i).map(y => <option key={y} value={y}>{y}</option>)}
+      </select>
+      <select value={period === 'pick' ? String(pickMonth) : ''} onChange={e => { setPickMonth(e.target.value === 'all' ? 'all' : Number(e.target.value)); setPeriod('pick'); onPick && onPick() }}
+        style={{ border: 'none', background: 'transparent', fontSize: 13, fontWeight: 600, color: '#15183A', cursor: 'pointer', padding: '4px 2px' }}>
+        {period !== 'pick' && <option value="" disabled>Month</option>}
+        <option value="all">Whole year</option>
+        {MONTHS.map((m, i) => <option key={m} value={i}>{m}</option>)}
+      </select>
+      {period === 'pick' && pickLoading && <span style={{ fontSize: 11, color: '#8A8FAE' }}>Loading…</span>}
+    </div>
+  )
   const ROLE_LBL = { shop_admin: 'Admin', super_admin: 'Admin', cashier: 'Cashier', sales_rep: 'Sales rep', shop_clerk: 'Clerk', storekeeper: 'Storekeeper' }
   const sellerKey = s => s.cashier_id || s.created_by || 'unknown'
   const sellerOf = s => { const k = sellerKey(s); if (k === 'unknown') return { name: 'Not recorded', role: '' }; const u = staffNames[k] || (profile?.id === k ? { name: profile.full_name || 'Admin', role: profile.role } : null); return u ? { name: u.name, role: ROLE_LBL[u.role] || '' } : { name: 'Former staff', role: '' } }
-  const periodSales = sales.filter(filterSale)
+  const periodSales = period === 'pick' ? pickSales : sales.filter(filterSale)
   const sellerGroups = Object.values(periodSales.reduce((g, s) => { const k = sellerKey(s); const w = sellerOf(s); g[k] = g[k] || { k, name: w.name, role: w.role, n: 0, tot: 0 }; g[k].n++; g[k].tot += Number(s.total) || 0; return g }, {})).sort((a, b) => b.tot - a.tot)
   const filtSales = periodSales.filter(s => !saleBy || sellerKey(s) === saleBy)
   const filtRev = filtSales.reduce((a, s) => a + (s.total || 0), 0)
@@ -736,7 +781,8 @@ export default function Sales() {
         {tab === 'history' && (
           <div>
             {/* Period filter */}
-            <div style={{ display: 'flex', gap: 8, marginBottom: 20 }}>
+            <div style={{ display: 'flex', gap: 8, marginBottom: 20, flexWrap: 'wrap', alignItems: 'center' }}>
+              <PeriodPicker />
               {[{ k: 'today', l: 'Today' }, { k: 'month', l: 'This Month' }, { k: 'year', l: 'This Year' }, { k: 'all', l: 'All Time' }].map(p => (
                 <button key={p.k} onClick={() => setPeriod(p.k)} style={{ padding: '8px 16px', borderRadius: 8, border: '1px solid', borderColor: period === p.k ? '#2D2F8F' : '#DCDFEC', background: period === p.k ? 'rgba(45,47,143,0.15)' : 'transparent', color: period === p.k ? '#2D2F8F' : '#5B607E', fontSize: 13, fontWeight: period === p.k ? 700 : 400, cursor: 'pointer' }}>{p.l}</button>
               ))}
@@ -835,7 +881,7 @@ export default function Sales() {
         {tab === 'broughtby' && (() => {
           const now2 = new Date()
           // period state reused from history tab
-          const bbPeriodLabel = { today: 'Today', week: 'This Week', month: 'This Month', year: 'This Year', all: 'All Time' }
+          const bbPeriodLabel = { today: 'Today', week: 'This Week', month: 'This Month', year: 'This Year', all: 'All Time', pick: pickLabel }
 
           // filter sales by period
           const getWeekStart = () => { const d = new Date(now2); d.setDate(d.getDate() - d.getDay()); d.setHours(0,0,0,0); return d }
@@ -847,7 +893,7 @@ export default function Sales() {
             if (period === 'year') return d.getFullYear() === now2.getFullYear()
             return true
           }
-          const bbSales = sales.filter(bbFilter)
+          const bbSales = period === 'pick' ? pickSales : sales.filter(bbFilter)
 
           // Group by brought_by
           const grouped = {}
@@ -884,7 +930,8 @@ export default function Sales() {
           return (
             <div>
               {/* Period filter */}
-              <div style={{ display: 'flex', gap: 8, marginBottom: 20, flexWrap: 'wrap' }}>
+              <div style={{ display: 'flex', gap: 8, marginBottom: 20, flexWrap: 'wrap', alignItems: 'center' }}>
+                <PeriodPicker onPick={() => setSelectedPerson(null)} />
                 {[{ k: 'today', l: 'Today' }, { k: 'week', l: 'This Week' }, { k: 'month', l: 'This Month' }, { k: 'year', l: 'This Year' }, { k: 'all', l: 'All Time' }].map(p => (
                   <button key={p.k} onClick={() => { setPeriod(p.k); setSelectedPerson(null) }} style={{ padding: '8px 16px', borderRadius: 8, border: '1px solid', borderColor: period === p.k ? '#0F7375' : '#DCDFEC', background: period === p.k ? 'rgba(15,115,117,0.15)' : 'transparent', color: period === p.k ? '#0F7375' : '#5B607E', fontSize: 13, fontWeight: period === p.k ? 700 : 400, cursor: 'pointer' }}>{p.l}</button>
                 ))}
